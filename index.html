@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Testbot AI</title>
+  <link href="vendor/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="side">
+      <div class="brand"><span class="mark">T</span> Testbot AI</div>
+      <button id="btn-reset" type="button">Percakapan baru</button>
+      <p class="note">Percakapan hilang saat halaman ditutup atau dimuat ulang.</p>
+    </aside>
+    <main class="main">
+      <div id="chat-box" class="chat-box" aria-live="polite"></div>
+      <div class="composer">
+        <div id="chips" class="chips">
+          <button type="button">Buatkan draf email izin tidak masuk</button>
+          <button type="button">Jelaskan rumus VLOOKUP di Excel</button>
+          <button type="button">Rapikan kalimat laporan saya</button>
+        </div>
+        <form id="chat-form">
+          <textarea id="user-input" rows="1" placeholder="Tulis pesan..." aria-label="Pesan" required></textarea>
+          <button id="btn-send" type="submit">Kirim</button>
+        </form>
+        <small>Enter untuk kirim, Shift+Enter untuk baris baru. Periksa kembali jawaban penting.</small>
+      </div>
+    </main>
+  </div>
+
+  <script src="vendor/marked.min.js"></script>
+  <script src="vendor/purify.min.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
