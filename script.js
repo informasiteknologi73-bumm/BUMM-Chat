@@ -90,7 +90,7 @@ form.addEventListener("submit", async (e) => {
 
   try {
     // path relatif: bekerja di http://SERVER/Testbot/ maupun di root
-    const res = await fetch("api/chat.php", {
+    const res = await fetch("https://informasiteknologi73-bumm.github.io", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ messages: history }),
