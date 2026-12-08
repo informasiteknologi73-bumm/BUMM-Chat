@@ -185,13 +185,19 @@ async function sendQuestion(text) {
   setBusy(true);
 
   try {
-    const userMsgs = history.filter((m) => m.role === "user").map((m) => m.content);
+    const userMsgs = history
+      .filter((m) => m.role === "user")
+      .map((m) => m.content);
+
     const { context, chunks } = PKBSearch.buildContext(INDEX, userMsgs);
 
     const res = await fetch(WORKER_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: history.slice(-8), context }),
+      body: JSON.stringify({
+        messages: history.slice(-8),
+        context
+      }),
     });
 
     let data = null;
