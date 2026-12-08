@@ -90,7 +90,7 @@ form.addEventListener("submit", async (e) => {
 
   try {
     // path relatif: bekerja di http://SERVER/Testbot/ maupun di root
-    const res = await fetch("https://informasiteknologi73-bumm.github.io", {
+    const res = await fetch("https://long-resonance-a7cc.informasiteknologi73.workers.dev", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ messages: history }),
