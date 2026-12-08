@@ -126,7 +126,7 @@
   }
 
   function buildContext(index, userMsgs, opt) {
-    const o = Object.assign({ k: 4, perPasal: 3200, total: 11000 }, opt || {});
+    const o = Object.assign({ k: 3, perPasal: 7500, total: 10000 }, opt || {});
     const qTerms = queryWeights(userMsgs);
     const hits = search(index, userMsgs, o.k);
     const ctx = []; const used = []; let size = 0;
@@ -139,7 +139,14 @@
     return { context: ctx, chunks: used };
   }
 
-  const api = { buildIndex, buildContext, search };
+  // Skor terbaik untuk satu pesan saja (tanpa riwayat) + jumlah kata bermakna.
+  // Dipakai untuk menolak pertanyaan yang jelas di luar PKB sebelum memanggil AI.
+  function relevance(index, msg) {
+    const hits = search(index, [msg], 1);
+    return { score: hits.length ? hits[0].score : 0, words: tok(msg).length };
+  }
+
+  const api = { buildIndex, buildContext, search, relevance };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PKBSearch = api;
 })(typeof window !== "undefined" ? window : globalThis);

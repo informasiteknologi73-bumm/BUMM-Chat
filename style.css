@@ -17,24 +17,10 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--amber); o
 .btn-new { padding: 9px; border: 1px solid #ffffff55; border-radius: 8px; background: transparent; color: #fff; font-weight: 600; }
 .btn-new:hover { background: #ffffff1a; }
 .btn-new:disabled { opacity: .5; }
-.toc-title { margin-top: 4px; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
-.toc { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 0 6px; scrollbar-width: thin; scrollbar-color: #ffffff40 transparent; }
-.toc details { margin-bottom: 2px; border-radius: 8px; }
-.toc summary { padding: 8px 8px; font-size: .84rem; font-weight: 600; cursor: pointer; list-style: none; border-radius: 8px; }
-.toc summary::-webkit-details-marker { display: none; }
-.toc summary::before { content: "▸"; display: inline-block; width: 1.1em; opacity: .7; }
-.toc details[open] > summary::before { content: "▾"; }
-.toc summary:hover { background: #ffffff14; }
-.toc details > button { display: block; width: 100%; padding: 6px 8px 6px 26px; border: 0; border-radius: 6px; background: transparent; color: #ffffffd9; font-size: .8rem; text-align: left; line-height: 1.35; }
-.toc details > button:hover { background: var(--deep2); color: #fff; }
-.note { margin: 0; font-size: .74rem; opacity: .65; }
+.note { margin: auto 0 0; font-size: .74rem; opacity: .65; }
 
 /* ===== Area utama ===== */
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.topbar { display: none; align-items: center; gap: 10px; padding: 8px 12px; background: #fff; border-bottom: 1px solid var(--line); }
-.toc-toggle { padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--deep); font-weight: 600; font-size: .85rem; }
-.topbar-text { font-size: .8rem; color: var(--muted); }
-
 .chat-box { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; padding: 28px max(16px, calc((100% - 780px) / 2)); }
 .msg { max-width: 88%; flex: none; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
 .msg.user { align-self: flex-end; padding: 10px 16px; background: var(--teal); color: #fff; border-radius: 16px 16px 3px 16px; }
@@ -84,9 +70,12 @@ dialog::backdrop { background: #0a1f2188; }
 
 /* ===== Layar kecil ===== */
 @media (max-width: 800px) {
-  .topbar { display: flex; }
-  .side { position: fixed; inset: 0 25% 0 0; z-index: 20; width: auto; max-width: 340px; transform: translateX(-102%); transition: transform .2s ease; box-shadow: 4px 0 24px #0005; }
-  .side.open { transform: none; }
+  .app { flex-direction: column; }
+  .side { width: auto; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; }
+  .period, .note { display: none; }
+  .brand small { display: none; }
+  .mark { width: 34px; height: 34px; font-size: 1.2rem; }
+  .btn-new { padding: 6px 12px; font-size: .85rem; }
   .chat-box { padding: 18px 14px; }
   .msg { max-width: 96%; }
 }

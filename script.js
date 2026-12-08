@@ -6,9 +6,6 @@ const form = document.getElementById("chat-form");
 const input = document.getElementById("user-input");
 const btnSend = document.getElementById("btn-send");
 const btnReset = document.getElementById("btn-reset");
-const btnToc = document.getElementById("btn-toc");
-const side = document.getElementById("side");
-const toc = document.getElementById("toc");
 const chips = document.getElementById("chips");
 const dlg = document.getElementById("pasal-dialog");
 
@@ -89,36 +86,6 @@ function titleCase(s) {
     .replace(/\bPhk\b/g, "PHK");
 }
 
-// ---------- Daftar pasal (sidebar) ----------
-function buildToc() {
-  toc.innerHTML = "";
-  const babs = [];
-  PKB.forEach((c) => {
-    let g = babs.find((b) => b.bab === c.bab);
-    if (!g) { g = { bab: c.bab, title: c.babtitle, items: [] }; babs.push(g); }
-    g.items.push(c);
-  });
-  babs.forEach((g) => {
-    const d = document.createElement("details");
-    const s = document.createElement("summary");
-    s.textContent = "BAB " + g.bab + " · " + titleCase(g.title);
-    d.appendChild(s);
-    g.items.forEach((c) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.textContent = "Pasal " + c.pasal + " · " + c.judul.replace(/\s+/g, " ");
-      b.addEventListener("click", () => openPasal(c.id));
-      d.appendChild(b);
-    });
-    toc.appendChild(d);
-  });
-}
-
-btnToc.addEventListener("click", () => {
-  const open = side.classList.toggle("open");
-  btnToc.setAttribute("aria-expanded", String(open));
-});
-
 // ---------- Dialog isi pasal ----------
 function openPasal(id) {
   const c = PKB.find((x) => x.id === id);
@@ -127,8 +94,6 @@ function openPasal(id) {
   document.getElementById("dlg-title").textContent = "Pasal " + c.pasal + " — " + c.judul.replace(/\s+/g, " ");
   document.getElementById("dlg-meta").textContent = "BAB " + c.bab + " · " + titleCase(c.babtitle) + " · halaman " + c.page;
   document.getElementById("dlg-body").textContent = c.text;
-  side.classList.remove("open");
-  btnToc.setAttribute("aria-expanded", "false");
   if (!dlg.open) dlg.showModal();
   dlg.querySelector(".dlg-body").scrollTop = 0;
 }
@@ -163,6 +128,24 @@ function buildChips() {
   });
 }
 
+const REFUSAL =
+  "Maaf, saya hanya bisa menjawab pertanyaan seputar isi PKB PT Bina Usaha Mandiri Mizusawa " +
+  "(misalnya lembur, cuti, upah, tunjangan, sanksi, atau PHK). Silakan ajukan pertanyaan yang berkaitan dengan PKB.";
+const OFFTOPIC_MIN_SCORE = 3.0;
+
+function isGreeting(t) {
+  return /^(halo+|hai+|hi+|hello|selamat (pagi|siang|sore|malam)|terima kasih|makasih|thanks?|ok(e|ay)?)[\s!.,]*$/i.test(t.trim());
+}
+
+// true bila pertanyaan jelas tidak berkaitan dengan PKB
+function isOffTopic(text) {
+  const r = PKBSearch.relevance(INDEX, text);
+  if (r.score >= OFFTOPIC_MIN_SCORE) return false;
+  // pertanyaan lanjutan yang sangat singkat ("yang tadi bagaimana?") tetap diteruskan
+  const hasAnswer = history.some((m) => m.role === "assistant");
+  return !(hasAnswer && r.words <= 3);
+}
+
 function setBusy(v) {
   busy = v;
   input.disabled = v;
@@ -179,25 +162,28 @@ async function sendQuestion(text) {
   autoSize();
   chips.hidden = true;
   addMessage("user", text);
+
+  if (isGreeting(text)) {
+    addMessage("bot", "Halo! Silakan tanyakan hal yang berkaitan dengan PKB, misalnya lembur, cuti, tunjangan, sanksi, atau PHK.");
+    return;
+  }
+  if (isOffTopic(text)) {
+    addMessage("bot", REFUSAL); // tidak memanggil AI dan tidak masuk riwayat
+    return;
+  }
   history.push({ role: "user", content: text });
 
   const botDiv = addMessage("bot", "Sedang mencari di PKB...");
   setBusy(true);
 
   try {
-    const userMsgs = history
-      .filter((m) => m.role === "user")
-      .map((m) => m.content);
-
+    const userMsgs = history.filter((m) => m.role === "user").map((m) => m.content);
     const { context, chunks } = PKBSearch.buildContext(INDEX, userMsgs);
 
     const res = await fetch(WORKER_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        messages: history.slice(-8),
-        context
-      }),
+      body: JSON.stringify({ messages: history.slice(-8), context }),
     });
 
     let data = null;
@@ -230,6 +216,6 @@ buildChips();
 resetChat();
 fetch("pkb.json")
   .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-  .then((data) => { PKB = data; INDEX = PKBSearch.buildIndex(PKB); buildToc(); })
+  .then((data) => { PKB = data; INDEX = PKBSearch.buildIndex(PKB); })
   .catch((err) => addMessage("bot", "Gagal memuat data PKB (pkb.json): " + err.message +
     ". Jika dibuka dari file lokal, jalankan lewat Live Server."));
