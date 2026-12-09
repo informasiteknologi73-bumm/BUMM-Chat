@@ -79,3 +79,19 @@ dialog::backdrop { background: #0a1f2188; }
   .chat-box { padding: 18px 14px; }
   .msg { max-width: 96%; }
 }
+
+/* Peringatan jaringan */
+.net-warn { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; background: #fff4d6; border-bottom: 1px solid #f2d27a; color: #6b4a00; font-size: .84rem; line-height: 1.4; }
+.net-warn[hidden] { display: none; }
+.net-warn button { flex: none; padding: 4px 12px; border: 1px solid #c99a2e; border-radius: 8px; background: #fff; color: #6b4a00; font-weight: 600; font-size: .8rem; }
+.timing { margin-top: 8px; font-size: .75rem; color: var(--muted); font-family: ui-monospace, Consolas, monospace; }
+
+/* Kartu unduh PKB */
+.msg.bot.filecard { white-space: normal; }
+.filecard p { margin: 0 0 4px; }
+.filecard small { display: block; color: var(--muted); font-size: .8rem; }
+.filecard-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.btn-file { display: inline-block; padding: 8px 16px; border: 1px solid var(--teal); border-radius: 8px; background: #fff; color: var(--teal); font-weight: 600; font-size: .9rem; text-decoration: none; }
+.btn-file:hover { background: #e7f3f1; color: var(--deep); }
+.btn-file.primary { background: var(--teal); color: #fff; }
+.btn-file.primary:hover { background: var(--deep2); color: #fff; }

@@ -172,7 +172,24 @@
     return { score: hits.length ? hits[0].score : 0, words: tok(msg).length };
   }
 
-  const api = { buildIndex, buildContext, search, relevance };
+  // Permintaan untuk mendapatkan file / dokumen PKB secara utuh
+  function isFileRequest(text) {
+    const t = " " + text.toLowerCase().replace(/[^a-z0-9\s]/g, " ") + " ";
+    if (!/\b(pkb|perjanjian kerja bersama)\b/.test(t)) return false;
+    const words = t.trim().split(/\s+/).length;
+    const isQuestion = /\b(apa|apakah|bagaimana|berapa|kapan|siapa|mengapa|kenapa|ringkas|ringkasan|isi|tentang|jelas|jelaskan|pasal|cuti|lembur|upah|sanksi|pesangon)\b/.test(t);
+    const strong = /\b(file|berkas|pdf|softcopy|soft copy|salinan|unduh|download|donlot)\b/.test(t);
+    const link = /\b(link|tautan)\b/.test(t);
+    const weak = /\b(dokumen|full|lengkap|utuh|keseluruhan|seluruh|seluruhnya|naskah|buku)\b/.test(t);
+    const ask = /\b(minta|mau|ingin|butuh|kirim|kirimkan|berikan|kasih|beri|download|unduh|donlot)\b/.test(t);
+    const send = /\b(minta|kirim|kirimkan|berikan|kasih|beri)\b/.test(t);
+    if (strong) return true;
+    if (link) return words <= 6 && !isQuestion;
+    if (weak && ask) return true;
+    return send && words <= 5 && !isQuestion; // "tolong kirimkan PKB-nya"
+  }
+
+  const api = { buildIndex, buildContext, search, relevance, isFileRequest };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PKBSearch = api;
 })(typeof window !== "undefined" ? window : globalThis);

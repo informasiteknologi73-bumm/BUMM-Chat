@@ -171,6 +171,29 @@ function buildChips() {
   });
 }
 
+const PKB_FILE = "PKB_2025-2027.pdf"; // letakkan di folder yang sama dengan index.html
+
+function addDownloadCard() {
+  const div = document.createElement("div");
+  div.className = "msg bot filecard";
+  const p = document.createElement("p");
+  p.textContent = "Berikut file PKB lengkap PT Bina Usaha Mandiri Mizusawa (berlaku 1 Juni 2025 - 31 Mei 2027).";
+  const meta = document.createElement("small");
+  meta.textContent = "PDF · 82 halaman · sekitar 520 KB";
+  const row = document.createElement("div");
+  row.className = "filecard-actions";
+  const dl = document.createElement("a");
+  dl.href = PKB_FILE; dl.setAttribute("download", PKB_FILE); dl.className = "btn-file primary";
+  dl.textContent = "Unduh PKB (PDF)";
+  const open = document.createElement("a");
+  open.href = PKB_FILE; open.target = "_blank"; open.rel = "noopener noreferrer"; open.className = "btn-file";
+  open.textContent = "Buka di tab baru";
+  row.appendChild(dl); row.appendChild(open);
+  div.appendChild(p); div.appendChild(meta); div.appendChild(row);
+  chatBox.appendChild(div);
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+
 const REFUSAL =
   "Maaf, saya hanya bisa menjawab pertanyaan seputar isi PKB PT Bina Usaha Mandiri Mizusawa " +
   "(misalnya lembur, cuti, upah, tunjangan, sanksi, atau PHK). Silakan ajukan pertanyaan yang berkaitan dengan PKB.";
@@ -208,6 +231,10 @@ async function sendQuestion(text) {
 
   if (isGreeting(text)) {
     addMessage("bot", "Halo! Silakan tanyakan hal yang berkaitan dengan PKB, misalnya lembur, cuti, tunjangan, sanksi, atau PHK.");
+    return;
+  }
+  if (PKBSearch.isFileRequest(text)) {
+    addDownloadCard(); // tidak memanggil AI dan tidak masuk riwayat
     return;
   }
   if (isOffTopic(text)) {
