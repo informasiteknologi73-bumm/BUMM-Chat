@@ -1,5 +1,7 @@
 // ====== PENGATURAN ======
 const WORKER_URL = "https://long-resonance-a7cc.informasiteknologi73.workers.dev";
+const REQUEST_TIMEOUT_MS = 30000; // batas tunggu jawaban
+const PING_TIMEOUT_MS = 8000;     // batas tunggu cek koneksi awal
 
 const chatBox = document.getElementById("chat-box");
 const form = document.getElementById("chat-form");
@@ -8,6 +10,8 @@ const btnSend = document.getElementById("btn-send");
 const btnReset = document.getElementById("btn-reset");
 const chips = document.getElementById("chips");
 const dlg = document.getElementById("pasal-dialog");
+const netWarn = document.getElementById("net-warn");
+const DEBUG = new URLSearchParams(location.search).has("debug"); // tambahkan ?debug di alamat untuk melihat waktu
 
 const STARTERS = [
   "Bagaimana cara menghitung upah lembur?",
@@ -22,7 +26,7 @@ let history = [];
 let PKB = [];
 let INDEX = null;
 let busy = false;
-let dlgPasal = null;
+let dlgAsk = null;
 
 // ---------- Tampilan dasar ----------
 function autoSize() {
@@ -68,12 +72,30 @@ function addSources(el, chunks) {
   const label = document.createElement("span");
   label.textContent = "Pasal yang dibaca:";
   box.appendChild(label);
+  // kelompokkan per pasal (Pasal 2 terdiri atas banyak istilah)
+  const groups = [];
   chunks.forEach((c) => {
+    let g = groups.find((x) => x.pasal === c.pasal);
+    if (!g) { g = { pasal: c.pasal, items: [] }; groups.push(g); }
+    g.items.push(c);
+  });
+  groups.forEach((g) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.textContent = "Pasal " + c.pasal;
-    b.title = c.judul;
-    b.addEventListener("click", () => openPasal(c.id));
+    const first = g.items[0];
+    if (!first.butir) {
+      b.textContent = "Pasal " + g.pasal;
+      b.title = first.judul;
+      b.addEventListener("click", () => openPasal(first.id));
+    } else if (g.items.length === 1) {
+      b.textContent = "Pasal " + g.pasal + " butir " + first.butir;
+      b.title = first.judul;
+      b.addEventListener("click", () => openPasal(first.id));
+    } else {
+      b.textContent = "Pasal " + g.pasal + " (" + g.items.length + " istilah)";
+      b.title = first.grup || "";
+      b.addEventListener("click", () => openPasalNumber(g.pasal));
+    }
     box.appendChild(b);
   });
   el.appendChild(box);
@@ -87,23 +109,44 @@ function titleCase(s) {
 }
 
 // ---------- Dialog isi pasal ----------
+function showDialog(title, meta, text, askText) {
+  document.getElementById("dlg-title").textContent = title;
+  document.getElementById("dlg-meta").textContent = meta;
+  document.getElementById("dlg-body").textContent = text;
+  dlgAsk = askText;
+  if (!dlg.open) dlg.showModal();
+  dlg.querySelector(".dlg-body").scrollTop = 0;
+}
 function openPasal(id) {
   const c = PKB.find((x) => x.id === id);
   if (!c) return;
-  dlgPasal = c;
-  document.getElementById("dlg-title").textContent = "Pasal " + c.pasal + " — " + c.judul.replace(/\s+/g, " ");
-  document.getElementById("dlg-meta").textContent = "BAB " + c.bab + " · " + titleCase(c.babtitle) + " · halaman " + c.page;
-  document.getElementById("dlg-body").textContent = c.text;
-  if (!dlg.open) dlg.showModal();
-  dlg.querySelector(".dlg-body").scrollTop = 0;
+  const judul = c.judul.replace(/\s+/g, " ");
+  if (c.butir) {
+    showDialog("Pasal " + c.pasal + " butir " + c.butir + " — " + judul,
+      "BAB " + c.bab + " · " + titleCase(c.babtitle) + " · " + (c.grup || "") + " · halaman " + c.page,
+      c.text, "Jelaskan arti istilah \"" + judul + "\" menurut Pasal 2 PKB.");
+  } else {
+    showDialog("Pasal " + c.pasal + " — " + judul,
+      "BAB " + c.bab + " · " + titleCase(c.babtitle) + " · halaman " + c.page,
+      c.text, "Jelaskan isi Pasal " + c.pasal + " (" + judul + ") secara ringkas dan mudah dipahami.");
+  }
+}
+function openPasalNumber(n) {
+  const list = PKB.filter((x) => x.pasal === n);
+  if (!list.length) return;
+  const c = list[0];
+  showDialog("Pasal " + n + " — " + (c.grup || c.judul),
+    "BAB " + c.bab + " · " + titleCase(c.babtitle) + " · mulai halaman " + c.page,
+    list.map((x) => x.text).join("\n\n"),
+    "Jelaskan isi Pasal " + n + " secara ringkas dan mudah dipahami.");
 }
 document.getElementById("dlg-close").addEventListener("click", () => dlg.close());
 dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
 document.getElementById("dlg-ask").addEventListener("click", () => {
-  if (!dlgPasal) return;
-  const c = dlgPasal;
+  if (!dlgAsk) return;
+  const q = dlgAsk;
   dlg.close();
-  sendQuestion("Jelaskan isi Pasal " + c.pasal + " (" + c.judul.replace(/\s+/g, " ") + ") secara ringkas dan mudah dipahami.");
+  sendQuestion(q);
 });
 
 // ---------- Chat ----------
@@ -175,16 +218,41 @@ async function sendQuestion(text) {
 
   const botDiv = addMessage("bot", "Sedang mencari di PKB...");
   setBusy(true);
+  const t0 = performance.now();
+  const slowTimer = setTimeout(() => {
+    if (botDiv.textContent.startsWith("Sedang mencari")) {
+      botDiv.textContent = "Masih diproses... server atau jaringan sedang lambat, mohon tunggu sebentar.";
+    }
+  }, 10000);
 
   try {
     const userMsgs = history.filter((m) => m.role === "user").map((m) => m.content);
     const { context, chunks } = PKBSearch.buildContext(INDEX, userMsgs);
 
-    const res = await fetch(WORKER_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: history.slice(-8), context }),
-    });
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
+    let res;
+    try {
+      res = await fetch(WORKER_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: history.slice(-8), context }),
+        signal: ctrl.signal,
+      });
+    } catch (e) {
+      const err = new Error(e.name);
+      if (e.name === "AbortError") {
+        err.userMessage = "Server tidak merespons dalam " + REQUEST_TIMEOUT_MS / 1000 + " detik. " +
+          "Akses ke server chatbot mungkin sedang diblokir atau sangat lambat di jaringan ini. " +
+          "Coba ganti jaringan atau DNS (1.1.1.1 / 8.8.8.8), lalu kirim ulang pertanyaan.";
+      } else {
+        err.userMessage = "Tidak bisa menjangkau server chatbot dari jaringan ini (kemungkinan diblokir). " +
+          "Coba ganti jaringan atau DNS (1.1.1.1 / 8.8.8.8), lalu kirim ulang pertanyaan.";
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
 
     let data = null;
     try { data = await res.json(); }
@@ -196,12 +264,22 @@ async function sendQuestion(text) {
     } else {
       renderBot(botDiv, data.reply);
       addSources(botDiv, chunks);
+      if (DEBUG) {
+        const total = (performance.now() - t0) / 1000;
+        const groq = (data.ms || 0) / 1000;
+        const note = document.createElement("div");
+        note.className = "timing";
+        note.textContent = "Waktu: total " + total.toFixed(1) + " dtk | Groq " + groq.toFixed(1) +
+          " dtk | jaringan dan lainnya " + Math.max(0, total - groq).toFixed(1) + " dtk";
+        botDiv.appendChild(note);
+      }
       history.push({ role: "assistant", content: data.reply });
     }
   } catch (err) {
-    botDiv.textContent = "Gagal terhubung ke server: " + err.message;
+    botDiv.textContent = err.userMessage || "Gagal terhubung ke server: " + err.message;
     history.pop();
   } finally {
+    clearTimeout(slowTimer);
     setBusy(false);
     input.focus();
     chatBox.scrollTop = chatBox.scrollHeight;
@@ -219,3 +297,16 @@ fetch("pkb.json")
   .then((data) => { PKB = data; INDEX = PKBSearch.buildIndex(PKB); })
   .catch((err) => addMessage("bot", "Gagal memuat data PKB (pkb.json): " + err.message +
     ". Jika dibuka dari file lokal, jalankan lewat Live Server."));
+
+// ---------- Cek koneksi ke server saat halaman dibuka ----------
+function checkServer() {
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), PING_TIMEOUT_MS);
+  // no-cors: cukup tahu server terjangkau; isi respons tidak dibaca
+  fetch(WORKER_URL, { method: "GET", mode: "no-cors", cache: "no-store", signal: c.signal })
+    .then(() => { netWarn.hidden = true; })
+    .catch(() => { netWarn.hidden = false; })
+    .finally(() => clearTimeout(t));
+}
+document.getElementById("net-retry").addEventListener("click", () => { netWarn.hidden = true; checkServer(); });
+checkServer();

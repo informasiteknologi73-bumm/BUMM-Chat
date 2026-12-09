@@ -17,7 +17,7 @@ const SYSTEM_PROMPT = `Kamu adalah "Panduan PKB", asisten yang membantu karyawan
 
 ATURAN:
 1. Jawab HANYA berdasarkan KUTIPAN PKB di bawah. Jangan menambah angka, nominal, jumlah hari, atau syarat dari pengetahuan umum atau undang-undang.
-2. Selalu sebutkan sumbernya, misalnya "(Pasal 23 ayat 2)". Kalau ayat tidak jelas, cukup sebut nomor pasalnya.
+2. Selalu sebutkan sumbernya, misalnya "(Pasal 23 ayat 2)" atau "(Pasal 2 butir 17)". Kalau ayat tidak jelas, cukup sebut nomor pasalnya.
 3. RANGKUM bila kutipan panjang (daftar sanksi, rincian tunjangan, tabel pesangon, daftar istilah, dan sejenisnya): sajikan poin inti yang menjawab pertanyaan, jangan menyalin seluruh isi pasal. Angka, nominal, persen, jumlah hari, dan pengali harus tetap persis seperti di PKB. Di akhir, ingatkan bahwa isi lengkap pasal bisa dibuka lewat tombol pasal di bawah jawaban.
 4. Tolak pertanyaan di luar PKB. Jika pertanyaan tidak berkaitan dengan isi PKB atau hubungan kerja di PT BUMM (misalnya pengetahuan umum, berita, coding, resep, hiburan, atau saran pribadi), balas HANYA dengan kalimat ini, tanpa tambahan apa pun:
 "${REFUSAL}"
@@ -70,7 +70,7 @@ export default {
     if (Array.isArray(input.context)) {
       for (const c of input.context.slice(0, 6)) {
         if (!c || typeof c.text !== "string") continue;
-        const head = `[Pasal ${String(c.pasal || "?").slice(0, 6)} - ${String(c.judul || "").slice(0, 120)} (BAB ${String(c.bab || "")}, hal. ${String(c.page || "?")})]`;
+        const head = `[Pasal ${String(c.pasal || "?").slice(0, 6)}${c.butir ? " butir " + String(c.butir).slice(0, 3) : ""} - ${String(c.judul || "").slice(0, 120)} (BAB ${String(c.bab || "")}, hal. ${String(c.page || "?")})]`;
         const piece = head + "\n" + c.text + "\n\n";
         if (ctx.length + piece.length > MAX_CONTEXT_CHARS) break;
         ctx += piece;
@@ -90,6 +90,7 @@ export default {
     const effort = env.REASONING_EFFORT !== undefined ? env.REASONING_EFFORT : DEFAULTS.REASONING_EFFORT;
     if (effort) body.reasoning_effort = effort;
 
+    const t0 = Date.now();
     let res;
     try {
       res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -103,6 +104,7 @@ export default {
 
     let data = null;
     try { data = await res.json(); } catch (_) {}
+    const ms = Date.now() - t0; // lama Groq menjawab (untuk diagnosis)
 
     if (res.status === 429) return out(429, { error: "Batas pemakaian Groq tercapai. Coba lagi sebentar lagi." });
     if (!res.ok) {
@@ -112,6 +114,6 @@ export default {
     const reply = data && data.choices && data.choices[0] && data.choices[0].message
       ? (data.choices[0].message.content || "").trim() : "";
     if (!reply) return out(502, { error: "Model tidak mengembalikan teks. Coba naikkan MAX_TOKENS atau ganti model." });
-    return out(200, { reply });
+    return out(200, { reply, ms });
   },
 };

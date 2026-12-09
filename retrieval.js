@@ -3,7 +3,7 @@
   const STOP = new Set(("yang dan di ke dari untuk pada dengan atau adalah itu ini saya apa bagaimana berapa apakah " +
     "kapan siapa jika bila kalau dalam akan dapat bisa ada tidak oleh sebagai para karena agar sudah telah juga " +
     "lebih sebuah suatu kami kita anda mereka dia tolong mohon jelaskan sebutkan terkait tentang mengenai " +
-    "pkb pasal bab seperti kena saat apabila yg dg utk gak nggak ga mau gimana gmn kok dong sih ya").split(" "));
+    "pkb pasal bab seperti kena saat apabila yg dg utk gak nggak ga mau gimana gmn kok dong sih ya dimaksud maksud maksudnya arti artinya definisi pengertian istilah singkatan kepanjangan").split(" "));
 
   // Kata sehari-hari -> istilah yang dipakai di PKB
   const SYN = {
@@ -39,6 +39,10 @@
     }
     return out;
   }
+
+  // Niat bertanya definisi ("apa itu ...", "apa yang dimaksud ...") -> cari istilah di Pasal 2
+  const DEF_RE = /(apa\s+(itu|yang\s+dimaksud|maksud|arti)|dimaksud|maksudnya|arti(nya)?\b|definisi|pengertian|istilah|singkatan|kepanjangan|jelaskan\s+\w+)/i;
+  const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
   function buildIndex(pkb) {
     const docs = pkb.map((c) => {
@@ -89,11 +93,25 @@
     const last = userMsgs[userMsgs.length - 1] || "";
     const re = /pasal\s*(\d+)/gi; let m; const explicit = [];
     while ((m = re.exec(last))) {
-      const i = index.pkb.findIndex((c) => c.pasal === m[1]);
-      if (i >= 0 && !explicit.includes(i)) explicit.push(i);
+      if (index.pkb.some((c) => c.pasal === m[1]) && !explicit.includes(m[1])) explicit.push(m[1]);
     }
     if (explicit.length) {
-      return explicit.slice(0, k).map((i) => ({ chunk: index.pkb[i], score: 1000 }));
+      const picked = [];
+      for (const n of explicit.slice(0, k)) {
+        index.pkb.forEach((c, i) => { if (c.pasal === Cn(index, n) && !picked.includes(i)) picked.push(i); });
+      }
+      return picked.map((i) => ({ chunk: index.pkb[i], score: 1000 }));
+    }
+    // Pertanyaan definisi: istilah Pasal 2 yang disebut persis diprioritaskan (yang terpanjang menang)
+    if (DEF_RE.test(last)) {
+      const low = last.toLowerCase();
+      const found = [];
+      index.pkb.forEach((c, i) => {
+        if (!c.butir) return;
+        const t = c.judul.toLowerCase();
+        if (new RegExp("(^|[^a-z0-9])" + escRe(t) + "([^a-z0-9]|$)").test(low)) found.push({ i, t });
+      });
+      found.filter((a) => !found.some((b) => b.t !== a.t && b.t.includes(a.t))).forEach((x) => { scores[x.i] += 500; });
     }
     return scores
       .map((s, i) => ({ s, i }))
@@ -128,16 +146,24 @@
   function buildContext(index, userMsgs, opt) {
     const o = Object.assign({ k: 3, perPasal: 7500, total: 10000 }, opt || {});
     const qTerms = queryWeights(userMsgs);
-    const hits = search(index, userMsgs, o.k);
+    let hits = search(index, userMsgs, o.k);
+    // Pertanyaan definisi dengan istilah persis: cukup istilahnya + satu pasal pendukung
+    if (hits.length && hits[0].score >= 500 && hits[0].score < 1000 && hits[0].chunk.butir) {
+      const exact = hits.filter((h) => h.score >= 500);
+      hits = exact.concat(hits.filter((h) => h.score < 500).slice(0, 1));
+    }
     const ctx = []; const used = []; let size = 0;
     for (const h of hits) {
       const text = excerpt(h.chunk, qTerms, o.perPasal);
       if (ctx.length && size + text.length > o.total) continue;
-      ctx.push({ pasal: h.chunk.pasal, judul: h.chunk.judul, bab: h.chunk.bab, babtitle: h.chunk.babtitle, page: h.chunk.page, text });
+      ctx.push({ pasal: h.chunk.pasal, butir: h.chunk.butir, judul: h.chunk.judul, bab: h.chunk.bab, babtitle: h.chunk.babtitle, page: h.chunk.page, text });
       used.push(h.chunk); size += text.length;
     }
     return { context: ctx, chunks: used };
   }
+
+  // Nomor pasal pada daftar chunk dicocokkan sebagai teks (mis. "2", "17A")
+  function Cn(index, n) { return String(n); }
 
   // Skor terbaik untuk satu pesan saja (tanpa riwayat) + jumlah kata bermakna.
   // Dipakai untuk menolak pertanyaan yang jelas di luar PKB sebelum memanggil AI.
